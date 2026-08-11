@@ -1,0 +1,1585 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-slate-900 text-slate-100">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ExpenseFlow - Personal Finance Tracker</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                            800: '#3730a3',
+                            900: '#312e81'
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Google Font Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome 6 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .glass-card {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .glass-card-hover {
+            transition: all 0.25s ease-in-out;
+        }
+        .glass-card-hover:hover {
+            transform: translateY(-2px);
+            border-color: rgba(99, 102, 241, 0.4);
+            box-shadow: 0 10px 25px -5px rgba(99, 102, 241, 0.15);
+        }
+        .gradient-card {
+            background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 50%, #db2777 100%);
+            box-shadow: 0 15px 30px -5px rgba(79, 70, 229, 0.35);
+        }
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.6);
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: rgba(99, 102, 241, 0.4);
+            border-radius: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: rgba(99, 102, 241, 0.7);
+        }
+        /* Fade and slide transitions */
+        .page-view {
+            animation: fadeIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .modal-animate {
+            animation: modalScale 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        @keyframes modalScale {
+            from { opacity: 0; transform: scale(0.95); }
+            to { opacity: 1; transform: scale(1); }
+        }
+    </style>
+</head>
+<body class="h-full bg-slate-950 text-slate-100 antialiased overflow-x-hidden selection:bg-indigo-500 selection:text-white">
+
+    <div id="toastContainer" class="fixed top-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- ================= AUTH CONTAINER ================= -->
+    <div id="authSection" class="min-h-screen flex items-center justify-center p-4 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-indigo-900/30 via-slate-950 to-slate-950">
+        <div class="w-full max-w-md">
+            <!-- App Logo Header -->
+            <div class="text-center mb-8">
+                <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-tr from-indigo-600 to-pink-500 shadow-lg shadow-indigo-500/30 mb-3">
+                    <i class="fa-solid font-bold text-2xl text-white fa-arrows-split-up-and-left"></i>
+                </div>
+                <h1 class="text-3xl font-extrabold tracking-tight text-white">ExpenseFlow</h1>
+                <p class="text-slate-400 text-sm mt-1">Smart, Offline-First Personal Finance</p>
+            </div>
+
+            <!-- Login Form Card -->
+            <div id="loginCard" class="glass-card rounded-2xl p-6 sm:p-8 shadow-2xl border border-slate-800">
+                <h2 class="text-xl font-bold text-white mb-6 flex items-center gap-2">
+                    <i class="fa-solid fa-right-to-bracket text-indigo-400"></i> Log In
+                </h2>
+                <form id="loginForm" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Username</label>
+                        <div class="relative">
+                            <i class="fa-solid fa-user absolute left-3.5 top-3.5 text-slate-500"></i>
+                            <input type="text" id="loginUsername" required autocomplete="username" placeholder="Enter username" class="w-full bg-slate-900/80 border border-slate-700/80 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white placeholder-slate-500 transition">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Password</label>
+                        <div class="relative">
+                            <i class="fa-solid fa-lock absolute left-3.5 top-3.5 text-slate-500"></i>
+                            <input type="password" id="loginPassword" required autocomplete="current-password" placeholder="••••••••" class="w-full bg-slate-900/80 border border-slate-700/80 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white placeholder-slate-500 transition">
+                        </div>
+                    </div>
+                    <button type="submit" class="w-full py-3 px-4 bg-gradient-to-r from-indigo-600 to-indigo-500 hover:from-indigo-500 hover:to-indigo-400 text-white font-semibold rounded-xl shadow-lg shadow-indigo-600/30 transition transform active:scale-98 flex items-center justify-center gap-2 mt-2">
+                        <span>Log In</span>
+                        <i class="fa-solid fa-arrow-right text-xs"></i>
+                    </button>
+                </form>
+
+                <div class="mt-6 pt-6 border-t border-slate-800 text-center">
+                    <p class="text-xs text-slate-400">Don't have an account yet?</p>
+                    <button id="btnShowRegister" class="mt-2 text-sm text-indigo-400 hover:text-indigo-300 font-semibold transition inline-flex items-center gap-1">
+                        Create New Account <i class="fa-solid fa-user-plus text-xs ml-1"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Create Account Form Card -->
+            <div id="registerCard" class="glass-card rounded-2xl p-6 sm:p-8 shadow-2xl border border-slate-800 hidden">
+                <h2 class="text-xl font-bold text-white mb-6 flex items-center gap-2">
+                    <i class="fa-solid fa-user-plus text-indigo-400"></i> Create Account
+                </h2>
+                <form id="registerForm" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Full Name</label>
+                        <input type="text" id="regFullName" required placeholder="e.g. Alex Morgan" class="w-full bg-slate-900/80 border border-slate-700/80 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500">
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Username</label>
+                            <input type="text" id="regUsername" required placeholder="alexm" class="w-full bg-slate-900/80 border border-slate-700/80 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Password</label>
+                            <input type="password" id="regPassword" required placeholder="••••••••" class="w-full bg-slate-900/80 border border-slate-700/80 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Bank / Account Name</label>
+                        <input type="text" id="regAccountName" required placeholder="e.g. Chase Freedom / HDFC Bank" class="w-full bg-slate-900/80 border border-slate-700/80 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Initial Balance (₹)</label>
+                        <input type="number" step="0.01" id="regInitialBalance" required placeholder="0.00" class="w-full bg-slate-900/80 border border-slate-700/80 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500">
+                    </div>
+
+                    <button type="submit" class="w-full py-3 px-4 bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white font-semibold rounded-xl shadow-lg shadow-emerald-600/30 transition transform active:scale-98 flex items-center justify-center gap-2 mt-2">
+                        <i class="fa-solid fa-check"></i>
+                        <span>Register & Create Account</span>
+                    </button>
+                </form>
+
+                <div class="mt-6 pt-6 border-t border-slate-800 text-center">
+                    <p class="text-xs text-slate-400">Already registered?</p>
+                    <button id="btnShowLogin" class="mt-2 text-sm text-indigo-400 hover:text-indigo-300 font-semibold transition inline-flex items-center gap-1">
+                        Back to Login <i class="fa-solid fa-arrow-left text-xs ml-1"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= MAIN APP SECTION ================= -->
+    <div id="appSection" class="hidden min-h-screen flex flex-col md:flex-row bg-slate-950 text-slate-100">
+        
+        <!-- Desktop Sidebar Navigation -->
+        <aside class="hidden md:flex flex-col w-64 bg-slate-900/90 border-r border-slate-800/80 p-5 sticky top-0 h-screen z-30">
+            <!-- Brand -->
+            <div class="flex items-center gap-3 px-2 mb-8">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 to-pink-500 flex items-center justify-center text-white shadow-md shadow-indigo-500/20">
+                    <i class="fa-solid fa-arrows-split-up-and-left text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="font-extrabold text-lg text-white tracking-tight">ExpenseFlow</h1>
+                    <p class="text-[10px] uppercase tracking-wider text-slate-400 font-medium">Personal Finance</p>
+                </div>
+            </div>
+
+            <!-- User Info Summary Badge -->
+            <div class="glass-card rounded-xl p-3 mb-6 flex items-center gap-3 border border-slate-800">
+                <div class="w-9 h-9 rounded-full bg-indigo-600/30 border border-indigo-500/40 text-indigo-300 flex items-center justify-center font-bold text-sm" id="sidebarAvatar">
+                    U
+                </div>
+                <div class="overflow-hidden">
+                    <p class="text-xs font-semibold text-white truncate" id="sidebarUserName">User Name</p>
+                    <p class="text-[11px] text-slate-400 truncate" id="sidebarBankName">Bank Account</p>
+                </div>
+            </div>
+
+            <!-- Nav Links -->
+            <nav class="space-y-1.5 flex-1">
+                <button data-target="dashboard" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition text-indigo-400 bg-indigo-600/10 border border-indigo-500/20">
+                    <i class="fa-solid fa-chart-pie w-5 text-center"></i> Dashboard
+                </button>
+                <button data-target="transactions" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition text-slate-400 hover:text-white hover:bg-slate-800/60">
+                    <i class="fa-solid fa-list-check w-5 text-center"></i> Transactions
+                </button>
+                <button data-target="analytics" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition text-slate-400 hover:text-white hover:bg-slate-800/60">
+                    <i class="fa-solid fa-chart-line w-5 text-center"></i> Analytics
+                </button>
+                <button data-target="settings" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition text-slate-400 hover:text-white hover:bg-slate-800/60">
+                    <i class="fa-solid fa-gear w-5 text-center"></i> Settings
+                </button>
+            </nav>
+
+            <!-- Logout Bottom Button -->
+            <div class="pt-4 border-t border-slate-800">
+                <button id="sidebarLogoutBtn" class="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-semibold text-rose-400 hover:bg-rose-500/10 border border-rose-500/20 transition">
+                    <i class="fa-solid fa-right-from-bracket"></i>
+                    <span>Log Out</span>
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="flex-1 flex flex-col min-w-0 pb-20 md:pb-8">
+            
+            <!-- Mobile Header Bar -->
+            <header class="md:hidden flex items-center justify-between px-4 py-3 bg-slate-900/90 border-b border-slate-800 sticky top-0 z-30 backdrop-blur-md">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-lg bg-gradient-to-tr from-indigo-600 to-pink-500 flex items-center justify-center text-white text-xs font-bold">
+                        <i class="fa-solid fa-arrows-split-up-and-left"></i>
+                    </div>
+                    <span class="font-bold text-white text-base">ExpenseFlow</span>
+                </div>
+                <div class="flex items-center gap-3">
+                    <span class="text-xs text-slate-400 font-medium" id="headerMobileUser">User</span>
+                    <button id="mobileLogoutBtn" class="text-slate-400 hover:text-rose-400 p-1.5 transition">
+                        <i class="fa-solid fa-right-from-bracket text-sm"></i>
+                    </button>
+                </div>
+            </header>
+
+            <!-- Main Page Container -->
+            <div class="p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto space-y-6">
+
+                <!-- Dynamic Realtime Clock Banner -->
+                <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 px-1">
+                    <div class="flex items-center gap-2">
+                        <span class="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                        <span id="liveClockDisplay" class="font-mono tracking-wide text-slate-300">Mon, 11 Aug 2026 • 12:00:00 PM</span>
+                    </div>
+                    <span class="bg-indigo-500/10 text-indigo-300 px-2.5 py-1 rounded-full border border-indigo-500/20 text-[11px] font-medium" id="bankBadge">Bank Account</span>
+                </div>
+
+                <!-- ================= 1. DASHBOARD VIEW ================= -->
+                <section id="view-dashboard" class="page-view space-y-6">
+                    <!-- Balance Banner Card -->
+                    <div class="gradient-card rounded-3xl p-6 sm:p-8 text-white relative overflow-hidden">
+                        <div class="absolute -right-8 -bottom-8 w-48 h-48 rounded-full bg-white/10 blur-2xl pointer-events-none"></div>
+                        <div class="absolute right-12 top-6 opacity-15 text-7xl font-black pointer-events-none">₹</div>
+
+                        <div class="relative z-10 space-y-4">
+                            <div>
+                                <p class="text-xs uppercase tracking-widest text-indigo-100/80 font-medium" id="dashGreeting">Welcome Back,</p>
+                                <h2 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight" id="dashFullName">User Name</h2>
+                            </div>
+
+                            <div class="pt-2">
+                                <p class="text-xs uppercase tracking-wider text-indigo-200/80 font-medium">Available Balance</p>
+                                <div class="text-3xl sm:text-5xl font-black tracking-tight mt-1" id="dashCurrentBalance">
+                                    ₹0.00
+                                </div>
+                            </div>
+
+                            <div class="pt-4 flex flex-wrap gap-3">
+                                <button onclick="openTransactionModal('expense')" class="flex-1 min-w-[130px] py-3 px-4 bg-white/15 hover:bg-white/25 active:scale-95 border border-white/20 rounded-2xl text-sm font-semibold text-white flex items-center justify-center gap-2 transition backdrop-blur-md shadow-lg">
+                                    <i class="fa-solid fa-arrow-up-right-dots text-rose-300"></i>
+                                    <span>💸 Add Expense</span>
+                                </button>
+                                <button onclick="openTransactionModal('income')" class="flex-1 min-w-[130px] py-3 px-4 bg-white text-indigo-950 hover:bg-slate-100 active:scale-95 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 transition shadow-xl">
+                                    <i class="fa-solid fa-circle-plus text-emerald-600"></i>
+                                    <span>💰 Add Money</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Financial Quick Overview Summary Widgets -->
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div class="glass-card rounded-2xl p-5 border border-slate-800/80">
+                            <div class="flex items-center justify-between text-slate-400 mb-2">
+                                <span class="text-xs font-semibold uppercase tracking-wider">Total Income</span>
+                                <span class="w-8 h-8 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center text-xs">
+                                    <i class="fa-solid fa-arrow-down-left"></i>
+                                </span>
+                            </div>
+                            <p class="text-2xl font-bold text-emerald-400" id="dashTotalIncome">₹0.00</p>
+                        </div>
+
+                        <div class="glass-card rounded-2xl p-5 border border-slate-800/80">
+                            <div class="flex items-center justify-between text-slate-400 mb-2">
+                                <span class="text-xs font-semibold uppercase tracking-wider">Total Expense</span>
+                                <span class="w-8 h-8 rounded-xl bg-rose-500/10 text-rose-400 flex items-center justify-center text-xs">
+                                    <i class="fa-solid fa-arrow-up-right"></i>
+                                </span>
+                            </div>
+                            <p class="text-2xl font-bold text-rose-400" id="dashTotalExpense">₹0.00</p>
+                        </div>
+
+                        <div class="glass-card rounded-2xl p-5 border border-slate-800/80">
+                            <div class="flex items-center justify-between text-slate-400 mb-2">
+                                <span class="text-xs font-semibold uppercase tracking-wider">Initial Balance</span>
+                                <span class="w-8 h-8 rounded-xl bg-indigo-500/10 text-indigo-400 flex items-center justify-center text-xs">
+                                    <i class="fa-solid fa-piggy-bank"></i>
+                                </span>
+                            </div>
+                            <p class="text-2xl font-bold text-slate-200" id="dashInitialBalance">₹0.00</p>
+                        </div>
+                    </div>
+
+                    <!-- Recent Activity Section -->
+                    <div class="glass-card rounded-2xl p-5 border border-slate-800 space-y-4">
+                        <div class="flex items-center justify-between">
+                            <h3 class="font-bold text-white text-base flex items-center gap-2">
+                                <i class="fa-solid fa-clock-rotate-left text-indigo-400"></i> Recent Transactions
+                            </h3>
+                            <button onclick="switchView('transactions')" class="text-xs text-indigo-400 hover:text-indigo-300 font-semibold transition">
+                                View All <i class="fa-solid fa-chevron-right text-[10px] ml-0.5"></i>
+                            </button>
+                        </div>
+                        
+                        <div id="dashRecentList" class="space-y-3">
+                            <!-- Populated dynamically -->
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ================= 2. TRANSACTIONS VIEW ================= -->
+                <section id="view-transactions" class="page-view space-y-6 hidden">
+                    <!-- Top Action Bar & Filter Toggle -->
+                    <div class="flex flex-wrap items-center justify-between gap-3 glass-card p-4 rounded-2xl border border-slate-800">
+                        <div>
+                            <h2 class="text-xl font-bold text-white">Transactions</h2>
+                            <p class="text-xs text-slate-400">Manage and filter your income & expenses</p>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button id="btnToggleFilters" class="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-semibold transition flex items-center gap-2 border border-slate-700">
+                                <i class="fa-solid fa-filter text-indigo-400"></i>
+                                <span>Filter</span>
+                                <span id="activeFilterBadge" class="hidden w-2 h-2 rounded-full bg-indigo-500"></span>
+                            </button>
+                            <button onclick="openTransactionModal('expense')" class="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-semibold transition flex items-center gap-1.5 shadow-md shadow-indigo-600/20">
+                                <i class="fa-solid fa-plus"></i> New Transaction
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Filter Control Panel Container -->
+                    <div id="filterPanel" class="glass-card rounded-2xl p-4 sm:p-5 border border-slate-800 hidden space-y-4">
+                        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                            <span class="text-xs font-bold uppercase tracking-wider text-indigo-400 flex items-center gap-1.5">
+                                <i class="fa-solid fa-sliders"></i> Filter Criteria
+                            </span>
+                            <button id="btnClearFilters" class="text-xs text-rose-400 hover:text-rose-300 font-medium transition">
+                                Reset Filters
+                            </button>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                            <!-- Type Filter -->
+                            <div>
+                                <label class="block text-xs text-slate-400 mb-1">Transaction Type</label>
+                                <select id="filterType" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
+                                    <option value="all">All Types</option>
+                                    <option value="expense">Expenses Only</option>
+                                    <option value="income">Added Money Only</option>
+                                </select>
+                            </div>
+
+                            <!-- Date Filter Preset -->
+                            <div>
+                                <label class="block text-xs text-slate-400 mb-1">Time Range</label>
+                                <select id="filterDatePreset" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
+                                    <option value="all">All Time</option>
+                                    <option value="today">Today</option>
+                                    <option value="yesterday">Yesterday</option>
+                                    <option value="this_week">This Week</option>
+                                    <option value="last_week">Last Week</option>
+                                    <option value="this_month">This Month</option>
+                                    <option value="last_month">Last Month</option>
+                                    <option value="specific_date">Specific Date</option>
+                                    <option value="specific_month">Specific Month</option>
+                                    <option value="custom">Custom Date Range</option>
+                                </select>
+                            </div>
+
+                            <!-- Specific Date Inputs (Dynamic Visibility) -->
+                            <div id="filterSpecificDateGroup" class="hidden">
+                                <label class="block text-xs text-slate-400 mb-1">Select Date</label>
+                                <input type="date" id="filterSpecificDate" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-200">
+                            </div>
+
+                            <div id="filterSpecificMonthGroup" class="hidden">
+                                <label class="block text-xs text-slate-400 mb-1">Select Month</label>
+                                <input type="month" id="filterSpecificMonth" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-200">
+                            </div>
+
+                            <div id="filterCustomRangeGroup" class="hidden sm:col-span-2 grid grid-cols-2 gap-2">
+                                <div>
+                                    <label class="block text-xs text-slate-400 mb-1">From</label>
+                                    <input type="date" id="filterStartDate" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-200">
+                                </div>
+                                <div>
+                                    <label class="block text-xs text-slate-400 mb-1">To</label>
+                                    <input type="date" id="filterEndDate" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-200">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Date Grouped Transaction Stream Output -->
+                    <div id="transactionStream" class="space-y-6">
+                        <!-- Populated dynamically with TODAY / YESTERDAY / Date headers -->
+                    </div>
+                </section>
+
+                <!-- ================= 3. ANALYTICS VIEW ================= -->
+                <section id="view-analytics" class="page-view space-y-6 hidden">
+                    <div class="glass-card p-5 rounded-2xl border border-slate-800">
+                        <h2 class="text-xl font-bold text-white">Financial Analytics</h2>
+                        <p class="text-xs text-slate-400">Visual breakdown of income, expenses, and net trends</p>
+                    </div>
+
+                    <!-- Metrics Stats Grid -->
+                    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                        <div class="glass-card p-4 rounded-xl border border-slate-800">
+                            <span class="text-xs text-slate-400 font-medium">Total Income</span>
+                            <p class="text-xl font-bold text-emerald-400 mt-1" id="analyticsIncome">₹0.00</p>
+                        </div>
+                        <div class="glass-card p-4 rounded-xl border border-slate-800">
+                            <span class="text-xs text-slate-400 font-medium">Total Expenses</span>
+                            <p class="text-xl font-bold text-rose-400 mt-1" id="analyticsExpenses">₹0.00</p>
+                        </div>
+                        <div class="glass-card p-4 rounded-xl border border-slate-800">
+                            <span class="text-xs text-slate-400 font-medium">Net Change</span>
+                            <p class="text-xl font-bold text-indigo-400 mt-1" id="analyticsNet">₹0.00</p>
+                        </div>
+                        <div class="glass-card p-4 rounded-xl border border-slate-800">
+                            <span class="text-xs text-slate-400 font-medium">Current Balance</span>
+                            <p class="text-xl font-bold text-white mt-1" id="analyticsBalance">₹0.00</p>
+                        </div>
+                    </div>
+
+                    <!-- Chart Grid -->
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <!-- Expense Breakdown Pie Chart -->
+                        <div class="glass-card p-5 rounded-2xl border border-slate-800 flex flex-col">
+                            <h3 class="text-sm font-bold text-slate-200 mb-4 flex items-center gap-2">
+                                <i class="fa-solid fa-chart-pie text-indigo-400"></i> Expense by Category
+                            </h3>
+                            <div class="relative flex-1 min-h-[250px] flex items-center justify-center">
+                                <canvas id="chartExpenseCategory"></canvas>
+                            </div>
+                        </div>
+
+                        <!-- Bar Chart (Income vs Expense) -->
+                        <div class="glass-card p-5 rounded-2xl border border-slate-800 flex flex-col">
+                            <h3 class="text-sm font-bold text-slate-200 mb-4 flex items-center gap-2">
+                                <i class="fa-solid fa-chart-column text-indigo-400"></i> Income vs Expense Breakdown
+                            </h3>
+                            <div class="relative flex-1 min-h-[250px] flex items-center justify-center">
+                                <canvas id="chartIncomeVsExpense"></canvas>
+                            </div>
+                        </div>
+
+                        <!-- Balance Trend Line Chart -->
+                        <div class="glass-card p-5 rounded-2xl border border-slate-800 lg:col-span-2">
+                            <h3 class="text-sm font-bold text-slate-200 mb-4 flex items-center gap-2">
+                                <i class="fa-solid fa-chart-line text-indigo-400"></i> Balance History Trend
+                            </h3>
+                            <div class="relative min-h-[280px]">
+                                <canvas id="chartBalanceTrend"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ================= 4. SETTINGS VIEW ================= -->
+                <section id="view-settings" class="page-view space-y-6 hidden">
+                    <div class="glass-card p-5 rounded-2xl border border-slate-800">
+                        <h2 class="text-xl font-bold text-white">Account Settings</h2>
+                        <p class="text-xs text-slate-400">Manage your profile details and data preferences</p>
+                    </div>
+
+                    <!-- Profile Details Form -->
+                    <div class="glass-card p-6 rounded-2xl border border-slate-800 space-y-4">
+                        <h3 class="text-sm font-bold text-slate-200 flex items-center gap-2">
+                            <i class="fa-solid fa-id-card text-indigo-400"></i> Profile Information
+                        </h3>
+                        <form id="settingsProfileForm" class="space-y-4">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-400 mb-1">Full Name</label>
+                                    <input type="text" id="setFullName" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-400 mb-1">Bank / Account Name</label>
+                                    <input type="text" id="setAccountName" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white">
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
+                                <div class="bg-slate-900/60 p-3 rounded-xl border border-slate-800">
+                                    <span class="text-[11px] text-slate-500 uppercase tracking-wider block">Username</span>
+                                    <span class="text-sm font-bold text-slate-300" id="setUsernameDisplay">-</span>
+                                </div>
+                                <div class="bg-slate-900/60 p-3 rounded-xl border border-slate-800">
+                                    <span class="text-[11px] text-slate-500 uppercase tracking-wider block">Initial Balance</span>
+                                    <span class="text-sm font-bold text-emerald-400" id="setInitialBalanceDisplay">₹0.00</span>
+                                </div>
+                                <div class="bg-slate-900/60 p-3 rounded-xl border border-slate-800">
+                                    <span class="text-[11px] text-slate-500 uppercase tracking-wider block">Created On</span>
+                                    <span class="text-xs font-semibold text-slate-300" id="setCreatedAtDisplay">-</span>
+                                </div>
+                            </div>
+
+                            <button type="submit" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-semibold transition shadow-md shadow-indigo-600/20">
+                                Save Profile Changes
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- Danger Zone / Data Management -->
+                    <div class="glass-card p-6 rounded-2xl border border-rose-900/30 bg-rose-950/10 space-y-4">
+                        <h3 class="text-sm font-bold text-rose-400 flex items-center gap-2">
+                            <i class="fa-solid fa-triangle-exclamation"></i> Session & Data Management
+                        </h3>
+                        <p class="text-xs text-slate-400">
+                            Log out of your current session or wipe all accounts and transactions stored on this local device.
+                        </p>
+
+                        <div class="flex flex-wrap gap-3 pt-2">
+                            <button id="btnSettingsLogout" class="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-semibold transition border border-slate-700 flex items-center gap-2">
+                                <i class="fa-solid fa-right-from-bracket"></i>
+                                <span>Log Out Session</span>
+                            </button>
+
+                            <button id="btnClearAllData" class="px-4 py-2.5 bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 border border-rose-500/40 rounded-xl text-xs font-semibold transition flex items-center gap-2">
+                                <i class="fa-solid fa-trash-can"></i>
+                                <span>Clear All Local Data</span>
+                            </button>
+                        </div>
+                    </div>
+                </section>
+
+            </div>
+        </main>
+
+        <!-- Mobile Bottom Navigation Bar -->
+        <nav class="md:hidden fixed bottom-0 left-0 right-0 bg-slate-900/95 border-t border-slate-800/90 z-40 backdrop-blur-lg px-2 py-2">
+            <div class="flex items-center justify-around">
+                <button data-target="dashboard" class="nav-btn flex flex-col items-center gap-1 py-1 px-3 text-indigo-400">
+                    <i class="fa-solid fa-chart-pie text-base"></i>
+                    <span class="text-[10px] font-medium">Dashboard</span>
+                </button>
+                <button data-target="transactions" class="nav-btn flex flex-col items-center gap-1 py-1 px-3 text-slate-400">
+                    <i class="fa-solid fa-list-check text-base"></i>
+                    <span class="text-[10px] font-medium">Transactions</span>
+                </button>
+                <button data-target="analytics" class="nav-btn flex flex-col items-center gap-1 py-1 px-3 text-slate-400">
+                    <i class="fa-solid fa-chart-line text-base"></i>
+                    <span class="text-[10px] font-medium">Analytics</span>
+                </button>
+                <button data-target="settings" class="nav-btn flex flex-col items-center gap-1 py-1 px-3 text-slate-400">
+                    <i class="fa-solid fa-gear text-base"></i>
+                    <span class="text-[10px] font-medium">Settings</span>
+                </button>
+            </div>
+        </nav>
+    </div>
+
+    <!-- ================= MODALS ================= -->
+
+    <!-- Add / Edit Transaction Modal -->
+    <div id="modalTransaction" class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 hidden">
+        <div class="glass-card w-full max-w-lg rounded-2xl border border-slate-700 shadow-2xl modal-animate overflow-hidden">
+            <!-- Modal Header -->
+            <div class="flex items-center justify-between p-5 border-b border-slate-800">
+                <h3 id="modalTxTitle" class="text-base font-bold text-white flex items-center gap-2">
+                    <i id="modalTxIcon" class="fa-solid fa-plus text-indigo-400"></i> New Transaction
+                </h3>
+                <button onclick="closeModal('modalTransaction')" class="text-slate-400 hover:text-white p-1">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <!-- Form -->
+            <form id="formTransaction" class="p-5 space-y-4">
+                <input type="hidden" id="txEditId" value="">
+                
+                <!-- Type Toggle -->
+                <div>
+                    <label class="block text-xs font-semibold text-slate-400 mb-1">Type</label>
+                    <div class="grid grid-cols-2 gap-2 bg-slate-900 p-1 rounded-xl border border-slate-800">
+                        <button type="button" id="btnTypeExpense" onclick="setModalType('expense')" class="py-2 text-xs font-bold rounded-lg transition bg-rose-600 text-white">
+                            💸 Expense
+                        </button>
+                        <button type="button" id="btnTypeIncome" onclick="setModalType('income')" class="py-2 text-xs font-bold rounded-lg transition text-slate-400 hover:text-white">
+                            💰 Add Money
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Amount & Category Grid -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-400 mb-1">Amount (₹)</label>
+                        <input type="number" step="0.01" min="0.01" id="txAmount" required placeholder="0.00" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-400 mb-1">Category</label>
+                        <select id="txCategory" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
+                            <!-- Populated dynamically based on type -->
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Description -->
+                <div>
+                    <label class="block text-xs font-semibold text-slate-400 mb-1">Description</label>
+                    <input type="text" id="txDescription" required placeholder="e.g. Grocery shopping at Supermarket" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
+                </div>
+
+                <!-- Timestamp Selector -->
+                <div>
+                    <label class="block text-xs font-semibold text-slate-400 mb-1">Date & Time</label>
+                    <input type="datetime-local" id="txTimestamp" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
+                </div>
+
+                <div class="pt-2 flex justify-end gap-3">
+                    <button type="button" onclick="closeModal('modalTransaction')" class="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-semibold transition">
+                        Cancel
+                    </button>
+                    <button type="submit" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-semibold transition shadow-md shadow-indigo-600/30">
+                        Save Transaction
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- View Transaction Details Modal -->
+    <div id="modalViewDetail" class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 hidden">
+        <div class="glass-card w-full max-w-md rounded-2xl border border-slate-700 shadow-2xl modal-animate overflow-hidden">
+            <div class="flex items-center justify-between p-5 border-b border-slate-800">
+                <h3 class="text-base font-bold text-white flex items-center gap-2">
+                    <i class="fa-solid fa-receipt text-indigo-400"></i> Transaction Details
+                </h3>
+                <button onclick="closeModal('modalViewDetail')" class="text-slate-400 hover:text-white p-1">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            
+            <div id="viewDetailContent" class="p-6 space-y-4">
+                <!-- Dynamic content -->
+            </div>
+
+            <div class="p-4 bg-slate-900/60 border-t border-slate-800 flex justify-end gap-2">
+                <button id="btnDetailEdit" class="px-4 py-2 bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/30 rounded-xl text-xs font-semibold transition">
+                    <i class="fa-solid fa-pen-to-square mr-1"></i> Edit
+                </button>
+                <button id="btnDetailDelete" class="px-4 py-2 bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 border border-rose-500/30 rounded-xl text-xs font-semibold transition">
+                    <i class="fa-solid fa-trash mr-1"></i> Delete
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= JAVASCRIPT LOGIC ================= -->
+    <script>
+        const STORAGE_ACCOUNTS_KEY = 'expenseflow_accounts';
+        const STORAGE_SESSION_KEY = 'expenseflow_current_user';
+
+        const CATEGORIES = {
+            expense: ['Food', 'Transport', 'Shopping', 'Bills', 'Entertainment', 'Health', 'Education', 'Travel', 'Other'],
+            income: ['Salary', 'Freelance', 'Gift', 'Refund', 'Bonus', 'Other']
+        };
+
+        const CATEGORY_ICONS = {
+            'Food': 'fa-utensils',
+            'Transport': 'fa-car',
+            'Shopping': 'fa-bag-shopping',
+            'Bills': 'fa-file-invoice-dollar',
+            'Entertainment': 'fa-film',
+            'Health': 'fa-heart-pulse',
+            'Education': 'fa-graduation-cap',
+            'Travel': 'fa-plane',
+            'Salary': 'fa-money-bill-wave',
+            'Freelance': 'fa-laptop-code',
+            'Gift': 'fa-gift',
+            'Refund': 'fa-rotate-left',
+            'Bonus': 'fa-award',
+            'Other': 'fa-shapes'
+        };
+
+        // App state
+        let currentUser = null;
+        let accounts = [];
+        let modalCurrentType = 'expense';
+        let chartsInstance = {
+            category: null,
+            incomeVsExpense: null,
+            trend: null
+        };
+
+        function formatCurrency(val) {
+            const num = parseFloat(val) || 0;
+            return '₹' + num.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            
+            let bgStyle = 'bg-slate-900 border-indigo-500/40 text-slate-100';
+            let icon = 'fa-circle-info text-indigo-400';
+
+            if (type === 'success') {
+                bgStyle = 'bg-slate-900 border-emerald-500/40 text-slate-100';
+                icon = 'fa-circle-check text-emerald-400';
+            } else if (type === 'error') {
+                bgStyle = 'bg-slate-900 border-rose-500/40 text-slate-100';
+                icon = 'fa-circle-exclamation text-rose-400';
+            }
+
+            toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl border shadow-xl backdrop-blur-md transition-all duration-300 opacity-0 transform translate-y-2 ${bgStyle}`;
+            toast.innerHTML = `<i class="fa-solid ${icon} text-base"></i><span class="text-xs font-semibold">${message}</span>`;
+            
+            container.appendChild(toast);
+
+            // Animate in
+            requestAnimationFrame(() => {
+                toast.classList.remove('opacity-0', 'translate-y-2');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+
+        // Live Clock Tick
+        function updateLiveClock() {
+            const now = new Date();
+            const dateStr = now.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+            const timeStr = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
+            const dayName = now.toLocaleDateString('en-US', { weekday: 'short' });
+            
+            const clockEl = document.getElementById('liveClockDisplay');
+            if (clockEl) {
+                clockEl.textContent = `${dayName}, ${dateStr} • ${timeStr}`;
+            }
+        }
+        setInterval(updateLiveClock, 1000);
+
+        function loadStorageData() {
+            try {
+                const storedAccs = localStorage.getItem(STORAGE_ACCOUNTS_KEY);
+                accounts = storedAccs ? JSON.parse(storedAccs) : [];
+                
+                const sessionUser = localStorage.getItem(STORAGE_SESSION_KEY);
+                if (sessionUser) {
+                    currentUser = accounts.find(a => a.username === sessionUser) || null;
+                }
+            } catch (e) {
+                console.error("Storage load error:", e);
+                accounts = [];
+                currentUser = null;
+            }
+        }
+
+        function saveStorageData() {
+            localStorage.setItem(STORAGE_ACCOUNTS_KEY, JSON.stringify(accounts));
+            if (currentUser) {
+                localStorage.setItem(STORAGE_SESSION_KEY, currentUser.username);
+            } else {
+                localStorage.removeItem(STORAGE_SESSION_KEY);
+            }
+        }
+
+        function recalculateAccountBalances(user) {
+            if (!user) return;
+            
+            // Sort transactions chronologically ascending
+            user.transactions.sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+
+            let running = parseFloat(user.initialBalance) || 0;
+
+            for (let i = 0; i < user.transactions.length; i++) {
+                const tx = user.transactions[i];
+                tx.balanceBefore = running;
+
+                const amount = parseFloat(tx.amount) || 0;
+                if (tx.type === 'expense') {
+                    running -= amount;
+                } else if (tx.type === 'income') {
+                    running += amount;
+                }
+                tx.balanceAfter = running;
+            }
+
+            user.currentBalance = running;
+        }
+
+        function switchView(targetViewId) {
+            document.querySelectorAll('section[id^="view-"]').forEach(sec => {
+                sec.classList.add('hidden');
+            });
+
+            const activeSection = document.getElementById(`view-${targetViewId}`);
+            if (activeSection) {
+                activeSection.classList.remove('hidden');
+            }
+
+            // Update Desktop & Mobile Nav button styles
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                const target = btn.getAttribute('data-target');
+                if (target === targetViewId) {
+                    btn.className = btn.className.replace('text-slate-400', 'text-indigo-400');
+                    if (btn.classList.contains('w-full')) {
+                        btn.classList.add('bg-indigo-600/10', 'border', 'border-indigo-500/20');
+                    }
+                } else {
+                    btn.className = btn.className.replace('text-indigo-400', 'text-slate-400');
+                    btn.classList.remove('bg-indigo-600/10', 'border', 'border-indigo-500/20');
+                }
+            });
+
+            // Trigger specific page renders
+            if (targetViewId === 'dashboard') renderDashboard();
+            if (targetViewId === 'transactions') renderTransactionsView();
+            if (targetViewId === 'analytics') renderAnalyticsView();
+            if (targetViewId === 'settings') renderSettingsView();
+        }
+
+        function renderDashboard() {
+            if (!currentUser) return;
+
+            document.getElementById('dashGreeting').textContent = `Welcome back,`;
+            document.getElementById('dashFullName').textContent = currentUser.name;
+            document.getElementById('dashCurrentBalance').textContent = formatCurrency(currentUser.currentBalance);
+            document.getElementById('sidebarUserName').textContent = currentUser.name;
+            document.getElementById('sidebarBankName').textContent = currentUser.accountName;
+            document.getElementById('sidebarAvatar').textContent = currentUser.name.charAt(0).toUpperCase();
+            document.getElementById('headerMobileUser').textContent = currentUser.name.split(' ')[0];
+            document.getElementById('bankBadge').textContent = currentUser.accountName;
+
+            // Calculate totals
+            let totalInc = 0;
+            let totalExp = 0;
+            currentUser.transactions.forEach(tx => {
+                if (tx.type === 'income') totalInc += parseFloat(tx.amount);
+                if (tx.type === 'expense') totalExp += parseFloat(tx.amount);
+            });
+
+            document.getElementById('dashTotalIncome').textContent = formatCurrency(totalInc);
+            document.getElementById('dashTotalExpense').textContent = formatCurrency(totalExp);
+            document.getElementById('dashInitialBalance').textContent = formatCurrency(currentUser.initialBalance);
+
+            // Recent List (Last 5 transactions sorted descending)
+            const sortedDesc = [...currentUser.transactions].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+            const recent = sortedDesc.slice(0, 5);
+            const container = document.getElementById('dashRecentList');
+
+            if (recent.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-8 text-slate-500">
+                        <i class="fa-solid fa-box-open text-3xl mb-2 block"></i>
+                        <p class="text-xs">No transactions recorded yet.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = recent.map(tx => {
+                const isExpense = tx.type === 'expense';
+                const iconClass = CATEGORY_ICONS[tx.category] || 'fa-shapes';
+                const dateObj = new Date(tx.timestamp);
+                const timeStr = dateObj.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+                const dateStr = dateObj.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+
+                return `
+                    <div onclick="openViewDetailModal('${tx.id}')" class="flex items-center justify-between p-3 rounded-xl bg-slate-900/60 border border-slate-800/80 hover:border-slate-700 transition cursor-pointer">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-xl ${isExpense ? 'bg-rose-500/10 text-rose-400' : 'bg-emerald-500/10 text-emerald-400'} flex items-center justify-center text-sm">
+                                <i class="fa-solid ${iconClass}"></i>
+                            </div>
+                            <div>
+                                <p class="text-xs font-bold text-white">${tx.category}</p>
+                                <p class="text-[11px] text-slate-400 truncate max-w-[150px] sm:max-w-[250px]">${tx.description}</p>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <p class="text-xs font-extrabold ${isExpense ? 'text-rose-400' : 'text-emerald-400'}">
+                                ${isExpense ? '-' : '+'} ${formatCurrency(tx.amount)}
+                            </p>
+                            <p class="text-[10px] text-slate-500">${dateStr} • ${timeStr}</p>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function getDateHeaderLabel(dateObj) {
+            const now = new Date();
+            const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            const yesterday = new Date(today);
+            yesterday.setDate(yesterday.getDate() - 1);
+
+            const txDay = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate());
+
+            if (txDay.getTime() === today.getTime()) {
+                return 'TODAY';
+            } else if (txDay.getTime() === yesterday.getTime()) {
+                return 'YESTERDAY';
+            } else {
+                return dateObj.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase();
+            }
+        }
+
+        function getFilteredTransactions() {
+            if (!currentUser) return [];
+
+            let list = [...currentUser.transactions];
+
+            // 1. Type Filter
+            const typeVal = document.getElementById('filterType').value;
+            if (typeVal !== 'all') {
+                list = list.filter(tx => tx.type === typeVal);
+            }
+
+            // 2. Date Preset Filter
+            const presetVal = document.getElementById('filterDatePreset').value;
+            const now = new Date();
+
+            if (presetVal === 'today') {
+                const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+                list = list.filter(tx => new Date(tx.timestamp) >= startToday);
+            } else if (presetVal === 'yesterday') {
+                const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+                const startYesterday = new Date(startToday);
+                startYesterday.setDate(startYesterday.getDate() - 1);
+                list = list.filter(tx => {
+                    const d = new Date(tx.timestamp);
+                    return d >= startYesterday && d < startToday;
+                });
+            } else if (presetVal === 'this_week') {
+                // Monday start of current week
+                const dayOfWeek = now.getDay() || 7;
+                const startOfWeek = new Date(now.getFullYear(), now.getMonth(), now.getDate() - dayOfWeek + 1);
+                list = list.filter(tx => new Date(tx.timestamp) >= startOfWeek);
+            } else if (presetVal === 'last_week') {
+                const dayOfWeek = now.getDay() || 7;
+                const startThisWeek = new Date(now.getFullYear(), now.getMonth(), now.getDate() - dayOfWeek + 1);
+                const startLastWeek = new Date(startThisWeek);
+                startLastWeek.setDate(startLastWeek.getDate() - 7);
+                list = list.filter(tx => {
+                    const d = new Date(tx.timestamp);
+                    return d >= startLastWeek && d < startThisWeek;
+                });
+            } else if (presetVal === 'this_month') {
+                const startMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+                list = list.filter(tx => new Date(tx.timestamp) >= startMonth);
+            } else if (presetVal === 'last_month') {
+                const startThisMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+                const startLastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+                list = list.filter(tx => {
+                    const d = new Date(tx.timestamp);
+                    return d >= startLastMonth && d < startThisMonth;
+                });
+            } else if (presetVal === 'specific_date') {
+                const specVal = document.getElementById('filterSpecificDate').value;
+                if (specVal) {
+                    const specDate = new Date(specVal);
+                    const startSpec = new Date(specDate.getFullYear(), specDate.getMonth(), specDate.getDate());
+                    const endSpec = new Date(startSpec);
+                    endSpec.setDate(endSpec.getDate() + 1);
+                    list = list.filter(tx => {
+                        const d = new Date(tx.timestamp);
+                        return d >= startSpec && d < endSpec;
+                    });
+                }
+            } else if (presetVal === 'specific_month') {
+                const specMonthVal = document.getElementById('filterSpecificMonth').value;
+                if (specMonthVal) {
+                    const [year, month] = specMonthVal.split('-').map(Number);
+                    const startM = new Date(year, month - 1, 1);
+                    const endM = new Date(year, month, 1);
+                    list = list.filter(tx => {
+                        const d = new Date(tx.timestamp);
+                        return d >= startM && d < endM;
+                    });
+                }
+            } else if (presetVal === 'custom') {
+                const sVal = document.getElementById('filterStartDate').value;
+                const eVal = document.getElementById('filterEndDate').value;
+                if (sVal) {
+                    const sDate = new Date(sVal);
+                    list = list.filter(tx => new Date(tx.timestamp) >= sDate);
+                }
+                if (eVal) {
+                    const eDate = new Date(eVal);
+                    eDate.setDate(eDate.getDate() + 1);
+                    list = list.filter(tx => new Date(tx.timestamp) < eDate);
+                }
+            }
+
+            // Always display descending for list stream
+            return list.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+        }
+
+        function renderTransactionsView() {
+            const streamContainer = document.getElementById('transactionStream');
+            const filteredList = getFilteredTransactions();
+
+            if (filteredList.length === 0) {
+                streamContainer.innerHTML = `
+                    <div class="glass-card rounded-2xl p-12 text-center border border-slate-800 text-slate-500">
+                        <i class="fa-solid fa-filter-circle-xmark text-4xl mb-3 block text-slate-600"></i>
+                        <p class="text-sm font-semibold text-slate-300">No transactions found</p>
+                        <p class="text-xs text-slate-500 mt-1">Try resetting your search filters or add a new transaction.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            // Group by date header key
+            const groups = {};
+            filteredList.forEach(tx => {
+                const dObj = new Date(tx.timestamp);
+                const headerKey = getDateHeaderLabel(dObj);
+                if (!groups[headerKey]) groups[headerKey] = [];
+                groups[headerKey].push(tx);
+            });
+
+            let html = '';
+            for (const [dateHeader, txArray] of Object.entries(groups)) {
+                html += `
+                    <div class="space-y-3">
+                        <div class="flex items-center justify-center my-4">
+                            <span class="text-[11px] font-bold uppercase tracking-widest text-slate-400 bg-slate-900 border border-slate-800 px-3.5 py-1 rounded-full shadow-inner">
+                                ${dateHeader}
+                            </span>
+                        </div>
+                        <div class="space-y-2.5">
+                `;
+
+                txArray.forEach(tx => {
+                    const isExpense = tx.type === 'expense';
+                    const iconClass = CATEGORY_ICONS[tx.category] || 'fa-shapes';
+                    const timeStr = new Date(tx.timestamp).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+
+                    // Calculation trace snippet
+                    const mathSign = isExpense ? '-' : '+';
+                    const mathResult = formatCurrency(tx.balanceAfter);
+                    const calcSnippet = `${formatCurrency(tx.balanceBefore)} ${mathSign} ${formatCurrency(tx.amount)} = ${mathResult}`;
+
+                    html += `
+                        <div onclick="openViewDetailModal('${tx.id}')" class="glass-card glass-card-hover rounded-2xl p-4 border border-slate-800 flex items-center justify-between cursor-pointer">
+                            <div class="flex items-center gap-3.5 min-w-0">
+                                <div class="w-11 h-11 rounded-2xl ${isExpense ? 'bg-rose-500/10 text-rose-400 border border-rose-500/20' : 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'} flex items-center justify-center text-base shrink-0">
+                                    <i class="fa-solid ${iconClass}"></i>
+                                </div>
+                                <div class="min-w-0">
+                                    <div class="flex items-center gap-2">
+                                        <p class="text-sm font-bold text-white truncate">${tx.category}</p>
+                                        <span class="text-[10px] font-medium text-slate-500">${timeStr}</span>
+                                    </div>
+                                    <p class="text-xs text-slate-400 truncate mt-0.5">${tx.description}</p>
+                                    <p class="text-[10px] font-mono text-slate-500 mt-1">${calcSnippet}</p>
+                                </div>
+                            </div>
+                            <div class="text-right shrink-0 ml-3">
+                                <p class="text-sm font-extrabold ${isExpense ? 'text-rose-400' : 'text-emerald-400'}">
+                                    ${isExpense ? '-' : '+'} ${formatCurrency(tx.amount)}
+                                </p>
+                                <span class="text-[10px] text-slate-500 block mt-0.5">Bal: ${mathResult}</span>
+                            </div>
+                        </div>
+                    `;
+                });
+
+                html += `
+                        </div>
+                    </div>
+                `;
+            }
+
+            streamContainer.innerHTML = html;
+        }
+
+        function renderAnalyticsView() {
+            if (!currentUser) return;
+
+            let totalInc = 0;
+            let totalExp = 0;
+            const categorySums = {};
+
+            // Sort ascending for trend chart
+            const txAsc = [...currentUser.transactions].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+
+            txAsc.forEach(tx => {
+                const amt = parseFloat(tx.amount) || 0;
+                if (tx.type === 'income') {
+                    totalInc += amt;
+                } else if (tx.type === 'expense') {
+                    totalExp += amt;
+                    categorySums[tx.category] = (categorySums[tx.category] || 0) + amt;
+                }
+            });
+
+            const netChange = totalInc - totalExp;
+
+            document.getElementById('analyticsIncome').textContent = formatCurrency(totalInc);
+            document.getElementById('analyticsExpenses').textContent = formatCurrency(totalExp);
+            document.getElementById('analyticsNet').textContent = (netChange >= 0 ? '+' : '') + formatCurrency(netChange);
+            document.getElementById('analyticsBalance').textContent = formatCurrency(currentUser.currentBalance);
+
+            // Destroy previous chart instances
+            if (chartsInstance.category) chartsInstance.category.destroy();
+            if (chartsInstance.incomeVsExpense) chartsInstance.incomeVsExpense.destroy();
+            if (chartsInstance.trend) chartsInstance.trend.destroy();
+
+            // 1. Expense Category Pie Chart
+            const catLabels = Object.keys(categorySums);
+            const catData = Object.values(categorySums);
+            const ctxCat = document.getElementById('chartExpenseCategory').getContext('2d');
+
+            chartsInstance.category = new Chart(ctxCat, {
+                type: 'doughnut',
+                data: {
+                    labels: catLabels.length ? catLabels : ['No Expenses'],
+                    datasets: [{
+                        data: catData.length ? catData : [1],
+                        backgroundColor: [
+                            '#f43f5e', '#8b5cf6', '#06b6d4', '#f59e0b',
+                            '#10b981', '#ec4899', '#3b82f6', '#6366f1'
+                        ],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'bottom', labels: { color: '#94a3b8', font: { size: 11 } } }
+                    }
+                }
+            });
+
+            // 2. Bar Chart (Income vs Expense)
+            const ctxBar = document.getElementById('chartIncomeVsExpense').getContext('2d');
+            chartsInstance.incomeVsExpense = new Chart(ctxBar, {
+                type: 'bar',
+                data: {
+                    labels: ['Income', 'Expenses'],
+                    datasets: [{
+                        label: 'Amount (₹)',
+                        data: [totalInc, totalExp],
+                        backgroundColor: ['#10b981', '#f43f5e'],
+                        borderRadius: 8
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { ticks: { color: '#94a3b8' }, grid: { display: false } },
+                        y: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(255,255,255,0.05)' } }
+                    }
+                }
+            });
+
+            // 3. Balance History Line Chart
+            const trendLabels = ['Initial', ...txAsc.map(t => new Date(t.timestamp).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))];
+            const trendData = [currentUser.initialBalance, ...txAsc.map(t => t.balanceAfter)];
+
+            const ctxTrend = document.getElementById('chartBalanceTrend').getContext('2d');
+            chartsInstance.trend = new Chart(ctxTrend, {
+                type: 'line',
+                data: {
+                    labels: trendLabels,
+                    datasets: [{
+                        label: 'Balance (₹)',
+                        data: trendData,
+                        borderColor: '#6366f1',
+                        backgroundColor: 'rgba(99, 102, 241, 0.1)',
+                        fill: true,
+                        tension: 0.3,
+                        pointRadius: 4,
+                        pointBackgroundColor: '#818cf8'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { ticks: { color: '#94a3b8' }, grid: { display: false } },
+                        y: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(255,255,255,0.05)' } }
+                    }
+                }
+            });
+        }
+
+        function renderSettingsView() {
+            if (!currentUser) return;
+
+            document.getElementById('setFullName').value = currentUser.name;
+            document.getElementById('setAccountName').value = currentUser.accountName;
+            document.getElementById('setUsernameDisplay').textContent = currentUser.username;
+            document.getElementById('setInitialBalanceDisplay').textContent = formatCurrency(currentUser.initialBalance);
+            
+            const createdObj = new Date(currentUser.createdAt);
+            document.getElementById('setCreatedAtDisplay').textContent = createdObj.toLocaleString('en-GB', {
+                day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
+            });
+        }
+
+        function openTransactionModal(type = 'expense', editTxId = null) {
+            const modal = document.getElementById('modalTransaction');
+            const form = document.getElementById('formTransaction');
+            form.reset();
+
+            document.getElementById('txEditId').value = editTxId || '';
+            modalCurrentType = type;
+
+            if (editTxId) {
+                document.getElementById('modalTxTitle').textContent = 'Edit Transaction';
+                const tx = currentUser.transactions.find(t => t.id === editTxId);
+                if (tx) {
+                    modalCurrentType = tx.type;
+                    document.getElementById('txAmount').value = tx.amount;
+                    document.getElementById('txDescription').value = tx.description;
+                    
+                    // Format timestamp for datetime-local
+                    const d = new Date(tx.timestamp);
+                    d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+                    document.getElementById('txTimestamp').value = d.toISOString().slice(0, 16);
+                }
+            } else {
+                document.getElementById('modalTxTitle').textContent = 'New Transaction';
+                // Default to current time
+                const now = new Date();
+                now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+                document.getElementById('txTimestamp').value = now.toISOString().slice(0, 16);
+            }
+
+            setModalType(modalCurrentType);
+
+            if (editTxId) {
+                const tx = currentUser.transactions.find(t => t.id === editTxId);
+                if (tx) document.getElementById('txCategory').value = tx.category;
+            }
+
+            modal.classList.remove('hidden');
+        }
+
+        function setModalType(type) {
+            modalCurrentType = type;
+            const btnExp = document.getElementById('btnTypeExpense');
+            const btnInc = document.getElementById('btnTypeIncome');
+            const selectCat = document.getElementById('txCategory');
+
+            if (type === 'expense') {
+                btnExp.className = 'py-2 text-xs font-bold rounded-lg transition bg-rose-600 text-white shadow-md';
+                btnInc.className = 'py-2 text-xs font-bold rounded-lg transition text-slate-400 hover:text-white';
+            } else {
+                btnInc.className = 'py-2 text-xs font-bold rounded-lg transition bg-emerald-600 text-white shadow-md';
+                btnExp.className = 'py-2 text-xs font-bold rounded-lg transition text-slate-400 hover:text-white';
+            }
+
+            // Populate category select options
+            const cats = CATEGORIES[type] || [];
+            selectCat.innerHTML = cats.map(c => `<option value="${c}">${c}</option>`).join('');
+        }
+
+        function closeModal(modalId) {
+            document.getElementById(modalId).classList.add('hidden');
+        }
+
+        function openViewDetailModal(txId) {
+            if (!currentUser) return;
+            const tx = currentUser.transactions.find(t => t.id === txId);
+            if (!tx) return;
+
+            const isExpense = tx.type === 'expense';
+            const iconClass = CATEGORY_ICONS[tx.category] || 'fa-shapes';
+            const dateObj = new Date(tx.timestamp);
+            const formattedDate = dateObj.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+            const formattedTime = dateObj.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+
+            const mathSign = isExpense ? '-' : '+';
+            const mathResult = formatCurrency(tx.balanceAfter);
+            const calcSnippet = `${formatCurrency(tx.balanceBefore)} ${mathSign} ${formatCurrency(tx.amount)} = ${mathResult}`;
+
+            document.getElementById('viewDetailContent').innerHTML = `
+                <div class="text-center pb-3 border-b border-slate-800">
+                    <div class="w-14 h-14 mx-auto rounded-2xl ${isExpense ? 'bg-rose-500/10 text-rose-400' : 'bg-emerald-500/10 text-emerald-400'} flex items-center justify-center text-2xl mb-2">
+                        <i class="fa-solid ${iconClass}"></i>
+                    </div>
+                    <span class="text-xs font-bold uppercase tracking-wider text-slate-400">${tx.type}</span>
+                    <h2 class="text-3xl font-extrabold ${isExpense ? 'text-rose-400' : 'text-emerald-400'} mt-1">
+                        ${isExpense ? '-' : '+'} ${formatCurrency(tx.amount)}
+                    </h2>
+                </div>
+
+                <div class="space-y-3 pt-2 text-xs">
+                    <div class="flex justify-between">
+                        <span class="text-slate-400">Category</span>
+                        <span class="font-bold text-white">${tx.category}</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-400">Description</span>
+                        <span class="font-semibold text-slate-200 text-right max-w-[200px]">${tx.description}</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-400">Date & Time</span>
+                        <span class="font-semibold text-slate-300">${formattedDate} • ${formattedTime}</span>
+                    </div>
+                    <div class="p-3 bg-slate-900 rounded-xl border border-slate-800 space-y-1">
+                        <span class="text-[10px] text-slate-500 uppercase tracking-wider block font-bold">Calculation Breakdown</span>
+                        <span class="font-mono text-slate-200 font-bold text-xs">${calcSnippet}</span>
+                    </div>
+                </div>
+            `;
+
+            document.getElementById('btnDetailEdit').onclick = () => {
+                closeModal('modalViewDetail');
+                openTransactionModal(tx.type, tx.id);
+            };
+
+            document.getElementById('btnDetailDelete').onclick = () => {
+                if (confirm('Are you sure you want to delete this transaction? Balance history will be updated.')) {
+                    deleteTransaction(tx.id);
+                    closeModal('modalViewDetail');
+                }
+            };
+
+            document.getElementById('modalViewDetail').classList.remove('hidden');
+        }
+
+        function deleteTransaction(txId) {
+            if (!currentUser) return;
+            currentUser.transactions = currentUser.transactions.filter(t => t.id !== txId);
+            recalculateAccountBalances(currentUser);
+            saveStorageData();
+            showToast('Transaction deleted successfully', 'success');
+            renderDashboard();
+            renderTransactionsView();
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadStorageData();
+
+            // Check session
+            if (currentUser) {
+                document.getElementById('authSection').classList.add('hidden');
+                document.getElementById('appSection').classList.remove('hidden');
+                switchView('dashboard');
+            } else {
+                document.getElementById('authSection').classList.remove('hidden');
+                document.getElementById('appSection').classList.add('hidden');
+            }
+
+            // Login / Register toggle buttons
+            document.getElementById('btnShowRegister').onclick = () => {
+                document.getElementById('loginCard').classList.add('hidden');
+                document.getElementById('registerCard').classList.remove('hidden');
+            };
+            document.getElementById('btnShowLogin').onclick = () => {
+                document.getElementById('registerCard').classList.add('hidden');
+                document.getElementById('loginCard').classList.remove('hidden');
+            };
+
+            // Register Form Submit
+            document.getElementById('registerForm').onsubmit = (e) => {
+                e.preventDefault();
+                const fullName = document.getElementById('regFullName').value.trim();
+                const username = document.getElementById('regUsername').value.trim().toLowerCase();
+                const password = document.getElementById('regPassword').value;
+                const accountName = document.getElementById('regAccountName').value.trim();
+                const initialBalance = parseFloat(document.getElementById('regInitialBalance').value) || 0;
+
+                if (accounts.some(a => a.username === username)) {
+                    showToast('Username already exists. Choose another.', 'error');
+                    return;
+                }
+
+                const newAcc = {
+                    username,
+                    password,
+                    name: fullName,
+                    accountName,
+                    initialBalance,
+                    currentBalance: initialBalance,
+                    createdAt: new Date().toISOString(),
+                    transactions: []
+                };
+
+                accounts.push(newAcc);
+                currentUser = newAcc;
+                saveStorageData();
+
+                showToast('Account created successfully!', 'success');
+                document.getElementById('authSection').classList.add('hidden');
+                document.getElementById('appSection').classList.remove('hidden');
+                switchView('dashboard');
+            };
+
+            // Login Form Submit
+            document.getElementById('loginForm').onsubmit = (e) => {
+                e.preventDefault();
+                const username = document.getElementById('loginUsername').value.trim().toLowerCase();
+                const password = document.getElementById('loginPassword').value;
+
+                const acc = accounts.find(a => a.username === username && a.password === password);
+                if (!acc) {
+                    showToast('Invalid username or password.', 'error');
+                    return;
+                }
+
+                currentUser = acc;
+                saveStorageData();
+                showToast(`Welcome back, ${currentUser.name}!`, 'success');
+
+                document.getElementById('authSection').classList.add('hidden');
+                document.getElementById('appSection').classList.remove('hidden');
+                switchView('dashboard');
+            };
+
+            // Navigation Clicks
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.onclick = () => {
+                    const target = btn.getAttribute('data-target');
+                    if (target) switchView(target);
+                };
+            });
+
+            // Logout handlers
+            const handleLogout = () => {
+                currentUser = null;
+                localStorage.removeItem(STORAGE_SESSION_KEY);
+                showToast('Logged out successfully');
+                document.getElementById('appSection').classList.add('hidden');
+                document.getElementById('authSection').classList.remove('hidden');
+                document.getElementById('loginForm').reset();
+            };
+
+            document.getElementById('sidebarLogoutBtn').onclick = handleLogout;
+            document.getElementById('mobileLogoutBtn').onclick = handleLogout;
+            document.getElementById('btnSettingsLogout').onclick = handleLogout;
+
+            // Clear all local data
+            document.getElementById('btnClearAllData').onclick = () => {
+                if (confirm('CRITICAL ACTION: Are you sure you want to delete ALL accounts and local data? This cannot be undone.')) {
+                    localStorage.clear();
+                    accounts = [];
+                    currentUser = null;
+                    showToast('All local data cleared');
+                    setTimeout(() => window.location.reload(), 500);
+                }
+            };
+
+            // Settings Profile Update Form
+            document.getElementById('settingsProfileForm').onsubmit = (e) => {
+                e.preventDefault();
+                if (!currentUser) return;
+                currentUser.name = document.getElementById('setFullName').value.trim();
+                currentUser.accountName = document.getElementById('setAccountName').value.trim();
+                saveStorageData();
+                showToast('Profile updated successfully!', 'success');
+                renderDashboard();
+            };
+
+            // Transaction Modal Submit
+            document.getElementById('formTransaction').onsubmit = (e) => {
+                e.preventDefault();
+                if (!currentUser) return;
+
+                const editId = document.getElementById('txEditId').value;
+                const amount = parseFloat(document.getElementById('txAmount').value) || 0;
+                const category = document.getElementById('txCategory').value;
+                const description = document.getElementById('txDescription').value.trim();
+                const timestampInput = document.getElementById('txTimestamp').value;
+                const timestamp = timestampInput ? new Date(timestampInput).toISOString() : new Date().toISOString();
+
+                if (modalCurrentType === 'expense' && amount > currentUser.currentBalance && !editId) {
+                    showToast(`Expense cannot exceed current balance (${formatCurrency(currentUser.currentBalance)})`, 'error');
+                    return;
+                }
+
+                if (editId) {
+                    // Update existing
+                    const tx = currentUser.transactions.find(t => t.id === editId);
+                    if (tx) {
+                        tx.type = modalCurrentType;
+                        tx.amount = amount;
+                        tx.category = category;
+                        tx.description = description;
+                        tx.timestamp = timestamp;
+                    }
+                } else {
+                    // Create new
+                    const newTx = {
+                        id: 'tx_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5),
+                        type: modalCurrentType,
+                        amount,
+                        category,
+                        description,
+                        timestamp,
+                        balanceBefore: 0,
+                        balanceAfter: 0
+                    };
+                    currentUser.transactions.push(newTx);
+                }
+
+                recalculateAccountBalances(currentUser);
+                saveStorageData();
+
+                closeModal('modalTransaction');
+                showToast(editId ? 'Transaction updated' : 'Transaction added', 'success');
+
+                renderDashboard();
+                renderTransactionsView();
+            };
+
+            // Filter Control Events
+            document.getElementById('btnToggleFilters').onclick = () => {
+                const panel = document.getElementById('filterPanel');
+                panel.classList.toggle('hidden');
+            };
+
+            document.getElementById('btnClearFilters').onclick = () => {
+                document.getElementById('filterType').value = 'all';
+                document.getElementById('filterDatePreset').value = 'all';
+                document.getElementById('filterSpecificDateGroup').classList.add('hidden');
+                document.getElementById('filterSpecificMonthGroup').classList.add('hidden');
+                document.getElementById('filterCustomRangeGroup').classList.add('hidden');
+                renderTransactionsView();
+            };
+
+            document.getElementById('filterType').onchange = renderTransactionsView;
+            
+            document.getElementById('filterDatePreset').onchange = (e) => {
+                const val = e.target.value;
+                document.getElementById('filterSpecificDateGroup').classList.toggle('hidden', val !== 'specific_date');
+                document.getElementById('filterSpecificMonthGroup').classList.toggle('hidden', val !== 'specific_month');
+                document.getElementById('filterCustomRangeGroup').classList.toggle('hidden', val !== 'custom');
+                renderTransactionsView();
+            };
+
+            document.getElementById('filterSpecificDate').onchange = renderTransactionsView;
+            document.getElementById('filterSpecificMonth').onchange = renderTransactionsView;
+            document.getElementById('filterStartDate').onchange = renderTransactionsView;
+            document.getElementById('filterEndDate').onchange = renderTransactionsView;
+        });
+    </script>
+</body>
+</html>
